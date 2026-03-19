@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaxProper Appeal Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f0f4f8; color: #1a202c; }
+
+  header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2d6a9f 100%);
+    color: white;
+    padding: 28px 36px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.3px; }
+  header p { font-size: 0.9rem; opacity: 0.8; margin-top: 4px; }
+
+  .year-toggle {
+    display: flex;
+    background: rgba(255,255,255,0.15);
+    border-radius: 10px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .year-toggle button {
+    padding: 8px 22px;
+    border: none;
+    border-radius: 7px;
+    cursor: pointer;
+    font-size: 0.95rem;
+    font-weight: 600;
+    transition: all 0.2s;
+    background: transparent;
+    color: rgba(255,255,255,0.7);
+  }
+  .year-toggle button.active {
+    background: white;
+    color: #1e3a5f;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 28px 24px; }
+
+  /* KPI cards */
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .kpi-card {
+    background: white;
+    border-radius: 14px;
+    padding: 22px 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border-top: 4px solid #2d6a9f;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi-card.accent-green  { border-top-color: #38a169; }
+  .kpi-card.accent-orange { border-top-color: #dd6b20; }
+  .kpi-card.accent-purple { border-top-color: #805ad5; }
+  .kpi-card label { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: #718096; }
+  .kpi-card .value { font-size: 2.4rem; font-weight: 800; color: #1a202c; margin: 6px 0 2px; line-height: 1; }
+  .kpi-card .sub { font-size: 0.82rem; color: #a0aec0; }
+  .kpi-card .change {
+    position: absolute; top: 18px; right: 18px;
+    font-size: 0.78rem; font-weight: 600;
+    padding: 3px 8px; border-radius: 20px;
+  }
+  .change.up { background: #c6f6d5; color: #276749; }
+  .change.down { background: #fed7d7; color: #9b2c2c; }
+  .change.neutral { background: #e2e8f0; color: #4a5568; }
+
+  /* Charts row */
+  .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+  @media (max-width: 768px) { .charts-row { grid-template-columns: 1fr; } }
+
+  .card {
+    background: white;
+    border-radius: 14px;
+    padding: 22px 24px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .card h2 { font-size: 0.95rem; font-weight: 700; color: #2d3748; margin-bottom: 18px; }
+  .chart-container { position: relative; }
+
+  /* Org table */
+  .org-section { background: white; border-radius: 14px; padding: 22px 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 24px; }
+  .org-section h2 { font-size: 0.95rem; font-weight: 700; color: #2d3748; margin-bottom: 18px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #718096; padding: 8px 12px; text-align: left; border-bottom: 2px solid #edf2f7; }
+  td { padding: 11px 12px; font-size: 0.88rem; border-bottom: 1px solid #f7fafc; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #f7fafc; }
+  .pill {
+    display: inline-block; padding: 3px 10px; border-radius: 20px;
+    font-size: 0.78rem; font-weight: 600;
+  }
+  .pill-blue { background: #ebf8ff; color: #2b6cb0; }
+  .pill-green { background: #f0fff4; color: #276749; }
+  .pill-gray { background: #edf2f7; color: #4a5568; }
+
+  /* Progress bar */
+  .bar-wrap { display: flex; align-items: center; gap: 10px; }
+  .bar-bg { flex: 1; background: #edf2f7; border-radius: 99px; height: 8px; }
+  .bar-fill { height: 8px; border-radius: 99px; }
+  .bar-lbl { font-size: 0.82rem; font-weight: 600; min-width: 42px; text-align: right; }
+
+  /* YoY comparison */
+  .yoy-section { background: white; border-radius: 14px; padding: 22px 24px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 24px; }
+  .yoy-section h2 { font-size: 0.95rem; font-weight: 700; color: #2d3748; margin-bottom: 18px; }
+
+  footer { text-align: center; padding: 20px; color: #a0aec0; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>TaxProper Appeal Performance</h1>
+    <p>Filing rate &amp; win rate analysis · Cabarrus County, NC</p>
+  </div>
+  <div class="year-toggle">
+    <button id="btn2024" class="active" onclick="setYear(2024)">2024</button>
+    <button id="btn2025" onclick="setYear(2025)">2025</button>
+    <button id="btnBoth" onclick="setYear('both')">Both</button>
+  </div>
+</header>
+
+<main>
+  <!-- Metric definitions -->
+  <div style="background:#fffbeb;border:1px solid #f6e05e;border-radius:10px;padding:12px 18px;margin-bottom:20px;font-size:0.83rem;color:#744210;display:flex;gap:24px;flex-wrap:wrap">
+    <span><strong>Review Rate</strong> — Status ≠ Unprocessed</span>
+    <span><strong>Filing Rate</strong> — Status = Submitted or Decision Made</span>
+    <span><strong>Win Rate</strong> — Appeal Won = true</span>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-row" id="kpiRow"></div>
+
+  <!-- Charts -->
+  <div class="charts-row">
+    <div class="card">
+      <h2>Appeal Status Breakdown</h2>
+      <div class="chart-container" style="height:220px">
+        <canvas id="statusChart"></canvas>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Filing Rate &amp; Win Rate by Year</h2>
+      <div class="chart-container" style="height:220px">
+        <canvas id="rateChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Org Table -->
+  <div class="org-section">
+    <h2>Breakdown by Organization</h2>
+    <table id="orgTable">
+      <thead>
+        <tr>
+          <th>Organization</th>
+          <th>Total</th>
+          <th>Reviewed</th>
+          <th>Review Rate</th>
+          <th>Filed</th>
+          <th>Filing Rate</th>
+          <th>Won</th>
+          <th>Win Rate</th>
+        </tr>
+      </thead>
+      <tbody id="orgBody"></tbody>
+    </table>
+  </div>
+
+  <!-- YoY Comparison -->
+  <div class="yoy-section">
+    <h2>Year-over-Year Comparison</h2>
+    <div class="chart-container" style="height:260px">
+      <canvas id="yoyChart"></canvas>
+    </div>
+  </div>
+</main>
+
+<footer>Data export · March 19, 2026 · TaxProper vendor rows only</footer>
+
+<script>
+// ── Raw data ──────────────────────────────────────────────────────────────────
+// Review Rate  = status ≠ Unprocessed (and not empty)
+// Filing Rate  = status is "Submitted" or "Decision Made"
+// Win Rate     = Appeal Won = true
+const DATA = {
+  2024: {
+    total: 1318, reviewed: 1276, filed: 520, won: 5,
+    reviewRate: 96.8, filingRate: 39.5, winRate: 0.4,
+    statuses: { "Decision Made": 520, "Reviewed - Not Filing": 756, "Unprocessed": 42 },
+    orgs: [
+      { org: "Progress Residential", total: 805,  reviewed: 805, filed: 232, won: 1 },
+      { org: "Amherst",              total: 353,  reviewed: 353, filed: 259, won: 3 },
+      { org: "Invitation Homes",     total: 141,  reviewed: 101, filed: 18,  won: 1 },
+      { org: "Evergreen",            total: 12,   reviewed: 12,  filed: 10,  won: 0 },
+      { org: "Flock Homes",          total: 3,    reviewed: 3,   filed: 0,   won: 0 },
+      { org: "Truehold",             total: 2,    reviewed: 0,   filed: 0,   won: 0 },
+      { org: "National Home Rentals",total: 1,    reviewed: 1,   filed: 1,   won: 0 },
+      { org: "Pintar",               total: 1,    reviewed: 1,   filed: 0,   won: 0 },
+    ]
+  },
+  2025: {
+    total: 1282, reviewed: 1265, filed: 0, won: 0,
+    reviewRate: 98.7, filingRate: 0.0, winRate: 0.0,
+    statuses: { "Reviewed - Not Filing": 1265, "Unprocessed": 17 },
+    orgs: [
+      { org: "Progress Residential", total: 827,  reviewed: 817, filed: 0, won: 0 },
+      { org: "Amherst",              total: 361,  reviewed: 359, filed: 0, won: 0 },
+      { org: "Tricon Residential",   total: 72,   reviewed: 68,  filed: 0, won: 0 },
+      { org: "Evergreen",            total: 12,   reviewed: 12,  filed: 0, won: 0 },
+      { org: "Flock Homes",          total: 4,    reviewed: 4,   filed: 0, won: 0 },
+      { org: "Truehold",             total: 3,    reviewed: 2,   filed: 0, won: 0 },
+      { org: "Opencasa",             total: 1,    reviewed: 1,   filed: 0, won: 0 },
+      { org: "National Home Rentals",total: 1,    reviewed: 1,   filed: 0, won: 0 },
+      { org: "Pintar",               total: 1,    reviewed: 1,   filed: 0, won: 0 },
+    ]
+  }
+};
+
+let currentYear = 2024;
+let statusChart = null, rateChart = null, yoyChart = null;
+
+const COLORS = {
+  blue:   '#2d6a9f',
+  green:  '#38a169',
+  orange: '#dd6b20',
+  red:    '#e53e3e',
+  gray:   '#a0aec0',
+  purple: '#805ad5',
+  teal:   '#319795',
+  lightBlue: '#bee3f8',
+  lightGreen:'#c6f6d5',
+};
+
+function pct(n, d) { return d > 0 ? (n / d * 100) : 0; }
+
+// ── KPI Cards ─────────────────────────────────────────────────────────────────
+function renderKPIs(year) {
+  const el = document.getElementById('kpiRow');
+  let cards = [];
+
+  if (year === 'both') {
+    const d24 = DATA[2024], d25 = DATA[2025];
+    cards = [
+      { label: 'Total Properties (2024)', value: d24.total.toLocaleString(), sub: 'TaxProper as vendor', accent: '' },
+      { label: 'Total Properties (2025)', value: d25.total.toLocaleString(), sub: 'TaxProper as vendor', accent: '' },
+      { label: 'Review Rate 2024', value: d24.reviewRate.toFixed(1) + '%', sub: `${d24.reviewed} reviewed / ${d24.total} total`, accent: 'accent-purple' },
+      { label: 'Review Rate 2025', value: d25.reviewRate.toFixed(1) + '%', sub: `${d25.reviewed} reviewed / ${d25.total} total`, accent: 'accent-purple', change: '+1.9pp', chdir: 'up' },
+      { label: 'Filing Rate 2024', value: d24.filingRate.toFixed(1) + '%', sub: `${d24.filed} filed / ${d24.total} total`, accent: 'accent-green' },
+      { label: 'Filing Rate 2025', value: d25.filingRate.toFixed(1) + '%', sub: `${d25.filed} filed / ${d25.total} total`, accent: 'accent-green', change: '–39.5pp', chdir: 'down' },
+      { label: 'Win Rate 2024', value: d24.winRate.toFixed(1) + '%', sub: `${d24.won} won / ${d24.total} total`, accent: 'accent-orange' },
+      { label: 'Win Rate 2025', value: d25.winRate.toFixed(1) + '%', sub: `${d25.won} won / ${d25.total} total`, accent: 'accent-orange', change: '–0.4pp', chdir: 'down' },
+    ];
+  } else {
+    const d = DATA[year];
+    cards = [
+      { label: 'Total Properties', value: d.total.toLocaleString(), sub: 'TaxProper as vendor', accent: '' },
+      { label: 'Review Rate', value: d.reviewRate.toFixed(1) + '%', sub: `${d.reviewed} of ${d.total} · status ≠ Unprocessed`, accent: 'accent-purple' },
+      { label: 'Filing Rate', value: d.filingRate.toFixed(1) + '%', sub: `${d.filed} of ${d.total} · Submitted / Decision Made`, accent: 'accent-green' },
+      { label: 'Win Rate', value: d.winRate.toFixed(1) + '%', sub: `${d.won} appeal${d.won !== 1 ? 's' : ''} won`, accent: 'accent-orange' },
+    ];
+  }
+
+  el.innerHTML = cards.map(c => `
+    <div class="kpi-card ${c.accent || ''}">
+      ${c.change ? `<span class="change ${c.chdir}">${c.change}</span>` : ''}
+      <label>${c.label}</label>
+      <div class="value">${c.value}</div>
+      <div class="sub">${c.sub}</div>
+    </div>
+  `).join('');
+}
+
+// ── Status Donut Chart ────────────────────────────────────────────────────────
+function renderStatusChart(year) {
+  const ctx = document.getElementById('statusChart').getContext('2d');
+  if (statusChart) statusChart.destroy();
+
+  let labels, data, colors;
+  if (year === 'both') {
+    const d24 = DATA[2024].statuses, d25 = DATA[2025].statuses;
+    const allKeys = [...new Set([...Object.keys(d24), ...Object.keys(d25)])];
+    labels = allKeys;
+    const ds24 = allKeys.map(k => d24[k] || 0);
+    const ds25 = allKeys.map(k => d25[k] || 0);
+    colors = [COLORS.blue, COLORS.green, COLORS.orange, COLORS.purple, COLORS.teal];
+    statusChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: '2024', data: ds24, backgroundColor: COLORS.blue + 'cc', borderRadius: 5 },
+          { label: '2025', data: ds25, backgroundColor: COLORS.green + 'cc', borderRadius: 5 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'top' } },
+        scales: { y: { beginAtZero: true, grid: { color: '#f0f4f8' } }, x: { grid: { display: false } } }
+      }
+    });
+  } else {
+    const statuses = DATA[year].statuses;
+    labels = Object.keys(statuses);
+    data = Object.values(statuses);
+    colors = [COLORS.blue, COLORS.green, COLORS.orange, COLORS.purple];
+    statusChart = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels,
+        datasets: [{ data, backgroundColor: colors, borderWidth: 2, borderColor: 'white' }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: '62%',
+        plugins: {
+          legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 12 } },
+          tooltip: {
+            callbacks: {
+              label: ctx => {
+                const total = ctx.dataset.data.reduce((a,b)=>a+b,0);
+                return ` ${ctx.label}: ${ctx.raw} (${(ctx.raw/total*100).toFixed(1)}%)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+}
+
+// ── Rate Bar Chart ────────────────────────────────────────────────────────────
+function renderRateChart(year) {
+  const ctx = document.getElementById('rateChart').getContext('2d');
+  if (rateChart) rateChart.destroy();
+
+  const reviewRates = [DATA[2024].reviewRate, DATA[2025].reviewRate];
+  const filingRates = [DATA[2024].filingRate, DATA[2025].filingRate];
+  const winRates    = [DATA[2024].winRate,    DATA[2025].winRate];
+
+  rateChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['2024', '2025'],
+      datasets: [
+        { label: 'Review Rate %', data: reviewRates, backgroundColor: COLORS.purple + 'bb', borderRadius: 5 },
+        { label: 'Filing Rate %', data: filingRates, backgroundColor: COLORS.green  + 'bb', borderRadius: 5 },
+        { label: 'Win Rate %',    data: winRates,    backgroundColor: COLORS.orange  + 'bb', borderRadius: 5 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        y: {
+          min: 0, max: 110,
+          ticks: { callback: v => v + '%' },
+          grid: { color: '#f0f4f8' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+// ── Org Table ─────────────────────────────────────────────────────────────────
+function renderOrgTable(year) {
+  const tbody = document.getElementById('orgBody');
+
+  let orgs;
+  if (year === 'both') {
+    const map = {};
+    [2024, 2025].forEach(y => {
+      DATA[y].orgs.forEach(o => {
+        if (!map[o.org]) map[o.org] = { org: o.org, total: 0, reviewed: 0, filed: 0, won: 0 };
+        map[o.org].total    += o.total;
+        map[o.org].reviewed += o.reviewed;
+        map[o.org].filed    += o.filed;
+        map[o.org].won      += o.won;
+      });
+    });
+    orgs = Object.values(map).sort((a,b) => b.total - a.total);
+  } else {
+    orgs = DATA[year].orgs;
+  }
+
+  tbody.innerHTML = orgs.map(o => {
+    const rr = pct(o.reviewed, o.total);
+    const fr = pct(o.filed, o.total);
+    const wr = pct(o.won, o.total);
+    const rrColor = rr >= 95 ? '#38a169' : rr >= 70 ? '#dd6b20' : '#e53e3e';
+    const frColor = fr >= 50 ? '#38a169' : fr >= 20 ? '#dd6b20' : '#a0aec0';
+    return `
+      <tr>
+        <td><strong>${o.org}</strong></td>
+        <td>${o.total.toLocaleString()}</td>
+        <td>${o.reviewed.toLocaleString()}</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar-bg"><div class="bar-fill" style="width:${rr}%;background:${rrColor}"></div></div>
+            <span class="bar-lbl" style="color:${rrColor}">${rr.toFixed(0)}%</span>
+          </div>
+        </td>
+        <td>${o.filed.toLocaleString()}</td>
+        <td>
+          <div class="bar-wrap">
+            <div class="bar-bg"><div class="bar-fill" style="width:${fr}%;background:${frColor}"></div></div>
+            <span class="bar-lbl" style="color:${frColor}">${fr.toFixed(0)}%</span>
+          </div>
+        </td>
+        <td>${o.won}</td>
+        <td><span class="pill ${wr > 0 ? 'pill-green' : 'pill-gray'}">${wr.toFixed(1)}%</span></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// ── YoY Chart ─────────────────────────────────────────────────────────────────
+function renderYoYChart() {
+  const ctx = document.getElementById('yoyChart').getContext('2d');
+  if (yoyChart) yoyChart.destroy();
+
+  // Show all three rates side-by-side for 2024 vs 2025
+  yoyChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Review Rate', 'Filing Rate', 'Win Rate'],
+      datasets: [
+        {
+          label: '2024',
+          data: [DATA[2024].reviewRate, DATA[2024].filingRate, DATA[2024].winRate],
+          backgroundColor: COLORS.blue + 'cc', borderRadius: 6,
+        },
+        {
+          label: '2025',
+          data: [DATA[2025].reviewRate, DATA[2025].filingRate, DATA[2025].winRate],
+          backgroundColor: COLORS.teal + 'cc', borderRadius: 6,
+        },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'top' },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw.toFixed(1)}%` } }
+      },
+      scales: {
+        y: {
+          min: 0, max: 110,
+          ticks: { callback: v => v + '%' },
+          grid: { color: '#f0f4f8' }
+        },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+// ── Main render ───────────────────────────────────────────────────────────────
+function setYear(year) {
+  currentYear = year;
+  document.getElementById('btn2024').className = year === 2024 ? 'active' : '';
+  document.getElementById('btn2025').className = year === 2025 ? 'active' : '';
+  document.getElementById('btnBoth').className = year === 'both' ? 'active' : '';
+
+  renderKPIs(year);
+  renderStatusChart(year);
+  renderRateChart(year);
+  renderOrgTable(year);
+  // YoY chart always shows both years
+  renderYoYChart();
+}
+
+// Init
+setYear(2024);
+</script>
+</body>
+</html>
